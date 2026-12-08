@@ -163,6 +163,7 @@ struct MaterialData {
 
 // Constants
 static const float PI = 3.14159265359;
+static const float ONE_OVER_PI = 1 / PI;
 
 // Matrix inverse utility (4x4 only)
 float4x4 inverse(float4x4 m) {
