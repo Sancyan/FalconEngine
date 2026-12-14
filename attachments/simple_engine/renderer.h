@@ -37,6 +37,7 @@
 #include <vulkan/vulkan_hpp_macros.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
+#include "frame_graph_debug.h"
 #include "camera_component.h"
 #include "entity.h"
 #include "memory_pool.h"
@@ -1569,6 +1570,16 @@ class Renderer {
       int32_t materialIndex = -1; // -1 = no material/default
     };
     std::unordered_map<MeshComponent *, MeshResources> meshResources;
+
+    enum class TextureRole
+	{
+		BaseColor,
+		Normal,
+		MetallicRoughness,
+		Occlusion,
+		Emissive,
+		SpecularGlossiness
+	};
 
     // Texture resources
     struct TextureResources {

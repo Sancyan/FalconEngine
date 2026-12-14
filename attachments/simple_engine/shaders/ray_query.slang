@@ -1176,6 +1176,13 @@ void main(uint3 dispatchThreadID : SV_DispatchThreadID)
         return;
     }
     
+    //if (pixelCoord.x == 0 && pixelCoord.y == 0) {
+    //    float3 test = FresnelSchlick(1.0, 0.04);
+
+    //    printf("Fresnel Test Value: %f", test.r * 0.5);
+    //}
+
+    
     // Generate primary ray
     float2 uv = (float2(pixelCoord) + 0.5) / float2(imageDim);
     float2 ndc = uv * 2.0 - 1.0;
