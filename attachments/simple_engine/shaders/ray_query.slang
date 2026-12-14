@@ -110,7 +110,6 @@ struct HitInfo {
     uint texIndex;       // Resolved baseColor texture index used for sampling (for stats/debug)
     uint materialIndex;  // Resolved/clamped material index used
 
-    BrdfInfo brdfData;
 };
 
 struct BrdfInfo {
@@ -1102,11 +1101,10 @@ float3 evaluateLambert(float3 reflectance)
     return reflectance / PI;
 }
 
-float3 shadeDiffuse(HitInfo hit, float3 wo) {
+float3 shadeDirectLighting(HitInfo hit, float3 wo, float3 wi) {
     float3 normal = normalize(hit.normal);
 
-    // Direction from hit surface toward light
-    float3 wi = normalize(float3(0.6, 0.8, 0.0));
+    BrdfInfo tempBRDF;
 
 
     float3 colorReflectance = hit.baseColor; // Material's RGB diffuse reflectance
@@ -1115,14 +1113,16 @@ float3 shadeDiffuse(HitInfo hit, float3 wo) {
     float3 perpendicularIrradiance = float3(1.0, 1.0, 1.0);
 
 
-    // wi is where light comes from, wo is light towards camera/viewer
+    // wi is the DIRECTION to where light comes from, wo is light in DIRECTION towards camera/viewer
     // cosine theta is equivalent to the dot of the wi and the normal aka: NdotL
     // cosine will be the NdotL(dot between normal and light direction) param
     
-    float cosine =max(dot(normal, wi), 0.0);
-    float NdotV = max(dot(normal, wo), 0.0);
+    calculateBrdfInfo(tempBRDF, normal, wi, wo);
 
-    if (cosine <= 0.0 || NdotV <= 0.0) {
+    //float cosine =max(dot(normal, wi), 0.0);
+    //float NdotV = max(dot(normal, wo), 0.0);
+
+    if (tempBRDF.NdotL <= 0.0 || tempBRDF.NdotV <= 0.0) {
         return float3(0.0);
     }
 
@@ -1131,18 +1131,18 @@ float3 shadeDiffuse(HitInfo hit, float3 wo) {
     float NdotH = clamp(dot(normal, H), 0.0, 1.0);
     float NdotL = clamp(dot(normal, wi), 0.0, 1.0);
 
-    float3 fresnel = FresnelSchlick(HdotV, hit.F0);
-    float3 specular = evaluateGGXSpecular(NdotH, NdotV, NdotL, hit.roughness, fresnel);
-    float3 disneyDiffuse = evaluateDisneyDiffuse(NdotL, NdotV, HdotV, hit.metallic, hit.roughness, colorReflectance);
-
+    float3 fresnel = FresnelSchlick(tempBRDF.VdotH, hit.F0);
+    float3 specular = evaluateGGXSpecular(tempBRDF.NdotH, tempBRDF.NdotV, tempBRDF.NdotL, hit.roughness, fresnel);
     float3 shadowOrigin = hit.worldPos + normal * RQ_RAY_EPS;
+    float3 lagardeDiffuse = evalFrostbiteDisneyDiffuse(hit, tempBRDF);
 
     //Trace shadow 
     bool blocked = traceShadowOccluded(shadowOrigin, wi, RQ_RAY_EPS, 100000.0);
 
     float visibility = blocked ? 0.0 : 1;
 
-    return (disneyDiffuse + specular) * perpendicularIrradiance * cosine * visibility;
+    //Note: cosine is already evauluated in lagardediffuse so we remove it here
+    return (lagardeDiffuse + specular) * perpendicularIrradiance * visibility;
 }
 
 float3 evaluateDisneyDiffuse(float NdotL, float NdotV, float HdotV, float metallic, float roughness, float3 color)
