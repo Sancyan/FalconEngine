@@ -109,7 +109,34 @@ struct HitInfo {
     float2 uv;           // Interpolated UV at the hit (glTF V flip already applied)
     uint texIndex;       // Resolved baseColor texture index used for sampling (for stats/debug)
     uint materialIndex;  // Resolved/clamped material index used
+
+    BrdfInfo brdfData;
 };
+
+struct BrdfInfo {
+    float NdotL;
+    float NdotV;
+
+    float LdotH;
+    float NdotH;
+    float VdotH;
+    float3 H;
+};
+
+void calculateBrdfInfo(inout BrdfInfo data,
+    float3 hitNormal,
+    float3 hitWI,
+    float3 hitWO)
+{
+    data.H = normalize(hitWI + hitWO);
+    data.LdotH = saturate(dot(hitWI, data.H));
+    data.NdotH = saturate(dot(hitNormal, data.H));
+    data.NdotL = saturate(dot(hitNormal, hitWI));
+    data.NdotV = saturate(dot(hitNormal, hitWO));
+    data.VdotH = saturate(dot(hitWO, data.H));
+
+    
+    }
 
 static const float RQ_RAY_EPS = 0.002;
 

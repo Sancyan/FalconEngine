@@ -61,7 +61,7 @@ float luminance(float3 linearRGB)
 // F(L,H) - Fresnel Term
 //  F0 = lerp(F0dielectrics, base_color, metalness)
 // F0dielectrics = about 0.04 (4% reflectivity)
-float3 LagardeSchlickFresnel(float cosTheta, float F90 = 1, float3 F0)
+float3 LagardeSchlickFresnelOptimized(float cosTheta, float F90 = 1, float3 F0)
 {
     //cosTheta is the NdotV product (u)
     // To avoid overlighting issue with fresnel term, F90 can be approximated to
@@ -70,7 +70,7 @@ float3 LagardeSchlickFresnel(float cosTheta, float F90 = 1, float3 F0)
     return F0 + (F90 - F0) * pow(2.0, ((-5.55473 * cosTheta - 6.983146) * cosTheta));
 }
 
-float LagardeSchlickFresnel(float cosTheta, float F90 = 1, float F0)
+float LagardeSchlickFresnelOptimized(float cosTheta, float F90 = 1, float F0)
 {
     // cosTheta is the NdotV product (u)
     //  To avoid overlighting issue with fresnel term, F90 can be approximated to
@@ -81,17 +81,15 @@ float LagardeSchlickFresnel(float cosTheta, float F90 = 1, float F0)
 
 
 
-// Returns the diffuse term before dividing by PI
-float Frostbite_DisneyDiffuse(float NdotV, float NdotL, float LdotH, float linearRoughness)
+
+float frostbiteSpecular() 
 {
-    float energyBias = lerp(0.0, 0.5, linearRoughness);
-    float energyFactor = lerp(1.0, 1.0 / 1.51, linearRoughness);
-    float fd90 = energyBias + 2.0 * LdotH * LdotH * linearRoughness;
 
-    float lightScatter = LagardeSchlickFresnel(NdotL, fd90, 1.0);
-    float viewScatter = LagardeSchlickFresnel(NdotV, fd90, 1.0);
+}
 
-    return lightScatter * viewScatter * energyFactor;
+float3 evalFrostbiteSpecular() 
+{
+
 }
 
 // Fresnel for dielectric materials (given IOR)
