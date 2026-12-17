@@ -79,19 +79,6 @@ float LagardeSchlickFresnelOptimized(float cosTheta, float F90 = 1, float F0)
     return F0 + (F90 - F0) * pow(2.0, ((-5.55473 * cosTheta - 6.983146) * cosTheta));
 }
 
-
-
-
-float frostbiteSpecular() 
-{
-
-}
-
-float3 evalFrostbiteSpecular() 
-{
-
-}
-
 // Fresnel for dielectric materials (given IOR)
 float3 Fresnel_Dielectric(float cosTheta, float ior) {
     float r0 = (1.0 - ior) / (1.0 + ior);
