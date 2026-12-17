@@ -1163,6 +1163,33 @@ float3 evaluateDisneyDiffuse(float NdotL, float NdotV, float HdotV, float metall
     return disney*f;
 }
 
+float3 evalFrostbiteDisneyDiffuse(const HitInfo hit, BrdfInfo brdf)
+{
+    //NOTE: hit.basecolor is non lit color of material, this is what we use not hit.color
+    // hit.basecolor is  diffuse_reflectance = base_color*(1-metalness) aka lambert, albedo, color
+    float3 diffuse_reflectance = hit.baseColor * (1 - hit.metallic);
+    return diffuse_reflectance * (frostbiteDisneyDiffuse(hit.roughness, brdf) * ONE_OVER_PI * brdf.NdotL);
+}
+
+float3 evalFrostbiteSpecular(  HitInfo hit, BrdfInfo brdf)  
+{
+
+}
+
+//  Returns the diffuse term before dividing by PI
+float frostbiteDisneyDiffuse(float roughness, BrdfInfo brdfData)
+{
+    // float NdotV, float NdotL, float LdotH, float linearRoughness
+    float energyBias = lerp(0.0, 0.5, roughness);
+    float energyFactor = lerp(1.0, 1.0 / 1.51, roughness);
+    float fd90 = energyBias + 2.0 * brdfData.LdotH * brdfData.LdotH * roughness;
+
+    float lightScatter = LagardeSchlickFresnelOptimized(brdfData.NdotL, fd90, 1.0);
+    float viewScatter = LagardeSchlickFresnelOptimized(brdfData.NdotV, fd90, 1.0);
+
+    return lightScatter * viewScatter * energyFactor;
+}
+
 // Compute shader entry point
 [[shader("compute")]]
 [numthreads(8, 8, 1)]
@@ -1220,13 +1247,18 @@ void main(uint3 dispatchThreadID : SV_DispatchThreadID)
 
     float3 currentRadiance;
 
-    if (hit.hit) {
-        const uint sampleCount = 4;
-        float NdotV = max(dot(hit.normal, -rayDir), 0.0);
+    // Direction from hit surface toward light
+    float3 globalWI = normalize(float3(0.6, 0.8, 0.0));
+
+    if (hit.hit) 
+    {
+        const uint sampleCount = 1;
+
+        float primaryNdotV = max(dot(normalize(hit.normal), -rayDir), 0.0);
+
         float3 reflectedSum = float3(0.0);
 
-        float3 bounceOrigin =
-    hit.worldPos + normalize(hit.normal) * RQ_RAY_EPS;
+        float3 bounceOrigin = hit.worldPos + normalize(hit.normal) * RQ_RAY_EPS;
 
         for (uint i = 0; i < sampleCount; ++i)
         {
@@ -1234,23 +1266,24 @@ void main(uint3 dispatchThreadID : SV_DispatchThreadID)
 
             float cosine = max(dot(hit.normal, bounceDir), 0.0);
 
-            if (cosine <= 0.0 || NdotV <= 0.0) {
+            if (cosine <= 0.0 || primaryNdotV <= 0.0) {
                 continue;
             }
 
-            HitInfo bounceHit = traceRay(
-        bounceOrigin, bounceDir,
-        RQ_RAY_EPS, 10000.0, rngState);
+            HitInfo bounceHit = traceRay(bounceOrigin, bounceDir, RQ_RAY_EPS, 10000.0, rngState);
+
 
             //-bounceDir represents direction back towards the initial hit ie: back along the route to the camera view
             float3 incoming = bounceHit.hit ? shadeDiffuse(bounceHit, -bounceDir) : skyColor(bounceDir);
 
+            BrdfInfo primaryBRDF;
 
+            calculateBrdfInfo(primaryBRDF, hit.normal, bounceDir, -rayDir);
 
-            float3 H = normalize(-rayDir + bounceDir);
+            float3 frostBitePrimary = evalFrostbiteDisneyDiffuse(hit, primaryBRDF);
 
-            float NdotL = dot(normalize(hit.normal), bounceDir);
-            float HdotV = dot(H, -rayDir);
+            reflectedSum += frostBitePrimary*PI * incoming;
+        }
 
             float3 disneyBounce = evaluateDisneyDiffuse(NdotL, NdotV, HdotV, hit.metallic, hit.roughness, hit.baseColor);
 
@@ -1260,9 +1293,11 @@ void main(uint3 dispatchThreadID : SV_DispatchThreadID)
         float3 reflectedAverage = reflectedSum / float(sampleCount);
 
         //-rayDir represents the vector toward back toward the camera(wo) from the main hit
-        float3 directLight = shadeDiffuse(hit, -rayDir);
+        float3 directLight = shadeDirectLighting(hit, -rayDir, globalWI);
 
         currentRadiance = directLight + reflectedAverage;
+
+        //currentRadiance = reflectionColor*F;
 
     } else {
         // Sky/background color
