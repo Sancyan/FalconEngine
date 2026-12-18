@@ -1209,9 +1209,15 @@ void main(uint3 dispatchThreadID : SV_DispatchThreadID)
     //    printf("Fresnel Test Value: %f", test.r * 0.5);
     //}
 
+    //RNG state and seed
+    uint pixelSeed = rqHash(
+    pixelCoord.x + 4099u * pixelCoord.y + 131071u);
     
+    uint rngState = rqHash(
+    pixelSeed ^ rqHash(ubo.frameCounter));
+
     // Generate primary ray
-    float2 uv = (float2(pixelCoord) + 0.5) / float2(imageDim);
+    float2 uv = (pixelCoord + float2(rqRand01(rngState), rqRand01(rngState))) / float2(imageDim);
     float2 ndc = uv * 2.0 - 1.0;
     
     // Compute ray direction using inverse view-projection
